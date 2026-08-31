@@ -1,0 +1,835 @@
+<!--
+  BLUEPRINT — VOICE IDEA CAPTURE (single-file build)
+  Everything (manifest, icon) is inlined below. This is the only file you need.
+
+  SETUP — Firebase (free tier is enough)
+  1. https://console.firebase.google.com → Add project → name it → finish wizard.
+  2. Click the </> (web) icon to register a web app.
+  3. Firebase shows a config object (apiKey, authDomain, projectId, etc). Copy it.
+  4. Below, find "const firebaseConfig = {" and paste your real values over the placeholders.
+  5. In the console: Build → Firestore Database → Create database → start in test mode.
+
+  DEPLOY — Firebase Hosting (get a live URL)
+    npm install -g firebase-tools
+    firebase login
+    firebase init hosting     (public directory: .   |   single-page app: No)
+    firebase deploy
+  You'll get a URL like https://your-project.web.app — open that on your phone.
+
+  ADD TO ANDROID HOME SCREEN
+  Open the live URL in Chrome on your phone → ⋮ menu → Add to Home screen.
+
+  THE TWO OPTIONS
+  - Save note: writes to Firestore, syncs live between phone and PC.
+  - Sketch preview: a local keyword-matcher (no AI call) — scans your words for
+    known building blocks (camera, hand tracking, voice, etc.) and shows a rough
+    card with a guessed build flow. It's a gut-check, not a real spec.
+
+  JARVIS MODE (tap "JARVIS: OFF" in the top right to turn on)
+  - Wake word: say "hey blueprint" (or just "blueprint") and it starts listening
+    for your idea — no need to tap the mic.
+  - Voice commands while it's listening: say "save that" to save, "preview
+    that" / "show me" to sketch a preview, or "cancel" / "never mind" to scrap it.
+  - It talks back: spoken confirmations and a bit of personality (canned lines,
+    randomly picked — not AI-generated, just enough to feel alive).
+  - Needs mic permission and the tab open/foregrounded to keep listening —
+    phone browsers pause mic access when the screen locks or the tab is
+    backgrounded, so it won't wake up from a locked screen.
+
+  LATER: real AI-generated previews / full code-gen would need a server-side
+  function (e.g. Firebase Cloud Functions) to hold an API key safely — an API
+  key can't live in client-side code people can inspect.
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0F1B2B">
+<title>Blueprint — Voice Idea Capture</title>
+<link rel="manifest" href="data:application/manifest+json;base64,eyJuYW1lIjogIkJsdWVwcmludCBcdTIwMTQgVm9pY2UgSWRlYSBDYXB0dXJlIiwgInNob3J0X25hbWUiOiAiQmx1ZXByaW50IiwgImRlc2NyaXB0aW9uIjogIlNwZWFrIGEgY29kaW5nIGlkZWEsIGdldCBhIHJvdWdoIHNrZXRjaCwgc2F2ZSBpdCBcdTIwMTQgc3luY2VkIGFjcm9zcyBkZXZpY2VzLiIsICJzdGFydF91cmwiOiAiLi8iLCAiZGlzcGxheSI6ICJzdGFuZGFsb25lIiwgImJhY2tncm91bmRfY29sb3IiOiAiIzBCMTUyMiIsICJ0aGVtZV9jb2xvciI6ICIjMEYxQjJCIiwgIm9yaWVudGF0aW9uIjogInBvcnRyYWl0IiwgImljb25zIjogW3sic3JjIjogImRhdGE6aW1hZ2UvcG5nO2Jhc2U2NCxpVkJPUncwS0dnb0FBQUFOU1VoRVVnQUFBZ0FBQUFJQUNBSUFBQUI3R2tPdEFBQVIyVWxFUVZSNG5PM2R5M0VjUnhhRzBaWkNPNjdwQUEyUUlYSkRkdEVOR2tLTFpvRUpCZ1EwcSt1ZDkrWi96blppWnVxVjk4c3FFdUFmWDc1K2V3Q1E1OC9SQndEQUdBSUFFRW9BQUVJSkFFQW9BUUFJSlFBQW9RUUFJSlFBQUlRU0FJQlFBZ0FRU2dBQVFna0FRQ2dCQUFnbEFBQ2hCQUFnbEFBQWhCSUFnRkFDQUJCS0FBQkNDUUJBS0FFQUNDVUFBS0VFQUNDVUFBQ0VFZ0NBVUFJQUVFb0FBRUlKQUVBb0FRQUlKUUFBb1FRQUlKUUFBSVFTQUlCUUFnQVFTZ0FBUWdrQVFDZ0JBQWdsQUFDaEJBQWdsQUFBaEJJQWdGQUNBQkJLQUFCQ0NRQkFLQUVBQ0NVQUFLRUVBQ0NVQUFDRUVnQ0FVQUlBRUVvQUFFSUpBRUFvQVFBSUpRQUFvUVFBSUpRQUFJUVNBSUJRQWdBUVNnQUFRZ2tBUUNnQkFBZ2xBQUNoQkFBZ2xBQUFoQklBZ0ZBQ0FCQktBQUJDQ1FCQUtBRUFDQ1VBQUtFRUFDQ1VBQUNFRWdDQVVBSUFFRW9BQUVJSkFFQW9BUUFJSlFBQW9RUUFJSlFBQUlRU0FJQlFBZ0FRU2dBQVFna0FRQ2dCQUFnbEFBQ2hCQUFnbEFBQWhCSUFnRkFDQUJCS0FBQkNDUUJBS0FFQUNDVUFBS0VFQUNDVUFBQ0VFZ0NBVUFJQUVFb0FBRUlKQUVBb0FRQUlKUUFBb1FRQUlKUUFBSVFTQUlCUWY0MCtBTGpLdno5L25QVS85ZjN2Zjg3Nm40STYvdmp5OWR2b1k0RDlUcHp5KzJnRGZRa0FuUXdmOTJ0SUFsMElBS1cxbVBqTDlJQ3lCSUJ5SmhqNnZ5TUdsQ0lBbEREeDBQOGRNV0E0QVdDa3dMbi9tUkl3aWdBd2dMbi9sQkp3TXdIZ1B1YitTa3JBUFFTQXk1bjd1eWtCbHhJQXJsSmg3cDh5UUtjNUVmaEFBRGpmelJOejRIRE1PVk9tSkFDYzZZYUJXSHdJdWdJMElnQ2M0TktwMTNyZXVUSlVKZ0FjY3RHQW0zSzB1VlpVSXdEc2RNVTRDNWxsTGgxRkNBQ2JuVHUvd2llWGk4bEFBc0FHL29tVjY3aTIzRThBV09XczhXUTJ2ZVJTY3hzQjRMVlRScEo1dElscnpnMEVnQ1hIeDVBWmRKQmJ3SFVFZ09mTW5WTGNEcTRnQUh4MGNOWVlOSmR5ZHppUkFQQWZSK2FMNFhJYnQ0bFRDQUQvWjZhMDQ1WnhrQUR3ZUJ3WUplYkljTzRkdXdsQU91TmpEdTRqT3doQXRIMVR3OGdveXcxbGt6OUhId0RER0JiejJYZDNLdnlUWnd6aERTQ1IwVDg5dDVnMUJDRE9qdEZnTGpUbFhyUE1KNkFzSmtLVUhmZk81NkFvM2dCU0dQM0ozSDJlOGdZUXdmb1A1MVdBcDd3QnpHL3JTamI2SitaaDREMXZBSk96NEhsdjYvMzFIakEzYndEVE12cFo0UEhnNFExZ1ZwWTN5N3dLOEJDQUtabityS0VCK0FRMG0wMnIxT2puNFprSjVnMWdLbFl5TzJ4NkVyd0h6RVFBNW1INnM1c0daUElKYUJMcjE2VFJ6d0lQVWhSdkFET3dhRG5MK2lmRWU4QUV2QUcwWi9ydjhQU2l1VDYvZUtoQ0NFQnZGdW9tS3krWGEvWHdhR1h3Q2FneFMzU1Q5WmZMeDQySGIwRVp2QUYwWmZxdjV4OU0zODFqTmpkdkFDMVpsdXNkMlovYTIzb1BtSnNBOUdQNnIzZDhLcGxyR2pBeEFXakc5Ri92ckhsa3JtbkFyQVNnRTlOL3ZYTW5rYm1tQVZNU2dEWk0vL1d1bUVIbW1nYk1Sd0JtWS9wZk4zM01OVS9YWkFTZ0J6L0JSQkVybnpHeGJFRUFHakQ5MTd0NjdwaHJEdzJZaUFCVVovcXZkOC9FTWRjZUdqQUxBU2pOOUtjc0RaaUFBTFJuK3IrNWM5QVlhbTg4ZTkwSlFGMXJwb3dWK09iK2lhd0JiOVk4Z2E1VldRSlFsT2xQRnhyUWx3QlVaTFZzTXVweXVVMmJ1RndGQ1VCWHR2L1U0V2xzU2dESzhmRm5rN0g3U3J2YVgzd0k2a2dBYWpIOTZVc0QyaEdBUXF3TkVuak82eENBWm16LzM2c3dTaW9jUXgyZXoxNEVvQW9mZjVpREQwR05DRUFKcHY4T2RZWkluU01wUWdPNkVBQ0FVQUl3bnUwLzgvRVMwSUlBREdiNjcxTnRkbFE3bmdvMG9ENEJBQWdsQUNQWi9qTTNMd0hGQ1VCcHB2OW4vLzc4VVhOa2xEMndzVHpEbGYwMStnQnlHUmFiZExsY3Y0N1Q0RnZ2MzU4L1hLNGh2QUhVWlVtOGFicXpibnJZVi9Ba2wvWEhsNi9mUmg5RG9wZWp3WnA1OU5uMXYrUnVQanp6SlhrREdHQ2F1WGFkeWJiUGs1M09SVnlpK3dsQVJjbGJvWWxuNWNTbnRrYnlVMTJXQU53dGVRUXNDNW1QSWFlNWp5dHpNd0VvSjNDanRISW1mdi83bi9vWForVkJabWFnL3UxTDR3K0JiK1hQd1Q3YjlOTndMWWJtcHFOMXh6OEx2Q2FqK0RrQWhwbCtQcjRkL1BKcHZ2Mm5yVStUdm53Q3VvK056M3RycnNZY0YyVE5pYlI0c3ptTHExR0hOd0R1bGhuQ2wyOERYZ1c0bnplQW0yUk92YytXcjhNMHUvN2ZlWG1DSVp0Zkx3RkZDQUQzZVRuOWovelg2emdZK3k2bnlRVDhMYUE3MlA0ZkhQMXIva2RLT2VXTXdwK0tSOEFWR000YkFKY0xIM01MdkFvd2xnQ01OL2NFWEpoaTAzL3hYMlA1SXN6ZEFIZC9PQUc0M054cmVObnk5TC96U0lxTGJjQ3k1SE8vaHdBTU52RWNOUDAzeVd5QUoyRXNBYmpXeEV0MzJlOU9mUGRubjE1WGN0L1JMbHljWHFkL290Z1R2NGNBY0w2RjZYL3prWFNrQWR4R0FDNlUrYmZjVFAvam9ob3d6YzkvZENRQW5NbjBQMHRVQXhoRkFJYVpieWFhL3VmS2FZQW5aQlFCdU1wOHEzU1o2WCtGbkFZc1N6dmYyd2dBSnpEOXI2TUJYRWNBeGtpWWpBbm5lSStFSzVsd2pnVUp3Q1dpZG1kUFQ5WjZQdGZUNitreDR5QUJHR0NtNFhqUDlPKzQrRTgvNXVrYk1OTzY2RUlBMkcrbTZkT1h1OEJ1QW5DKzhBVnBIM2VkOEdzYnZyS3VJQUIzbTJZTisvUS94TndmZ2p3L054TUE5akQ5QjVxN0FkeEpBRTVtSGNKMXJLOXpDY0N0NXRnajIvNFBOL0ZMZ0FmcFRnTEFOcVovRVJNM2dOc0l3SmtzUDdpYVZYWWlBV0FEMi85U3ZBUndrQURjWjhwQk9lVkpOVExsOVoveXBHb1NBTmF5dGV6Q25XSWxBVGhONEtxelU2c2c4QzRFcnJXTENNQk51cTlTUzY2WDd2ZXIrM3JwUWdEWXlSS3R3NzFnSHdIZ3RlN2J5VXp1R2k4SndEblNGcHN0WnpWcGR5UnR4VjFFQU83UWVuRmFhWDIxdm5ldFYwMFhBc0JtVm1aTjdndGJDUUJMV204aGViaURMQklBdHJITnJNemRZUk1CT0lGTkZ0elB1anRPQUM3WGQxTm1nYzJoNzMzc3UzYTZFQUEyc0NEcmM0OVlUd0FBUWdrQXo1WDZidEJ4VjF2cW1FdmRUZW9RQU5ZcU5kRlk0RTZ4a2dBY1pXOEZvMWg5QnduQXRlekY0QWdyNkZJQ3dCT2ZOMWJXWVMrZjc1Zk5NcDhKQUVBb0FRQUlKUUFBb1FTQWozd3NucFU3eXdjQ3dHc1YvZ1M0d2pHc1YrRm9LeHdEeFFrQVFDZ0JPTVE3Tll4bERSNGhBQmZ5RGc3SFdVZlhFUUNBVUFJQUVFb0ErSS9LdndTaXpwRXNxM09jZmlFRXl3UUFJSlFBQUlRU0FJQlFBZ0FRU2dEb3BNNmZyLzVPL1NPRVh3UUFJSlFBQUlRU0FJQlFBa0F6bFQreVZ6NDIrRXdBQUVJSkFFQW9BUUFJSlFEMFUvTlRlODJqZ2dVQ0FCQktBQUJDQ1FBdFZmdmVVdTE0WUEwQjRELzhFeUl6cWZ6UCsxQ0JBQUNFRWdDNnFyT1pyWE1rc0lrQVhNakhFempPT3JxT0FCeGk2emRXaGV0ZjRSaVN1ZjVIQ0FCQUtBSGdOZS9nSGJscnZDUUFmTlRyblhyczBicFd0Q1lBQUtFRWdQWkdiV3h0cU9sT0FBQkNDUUJQdFB1RkVQZHZ4b3R2Ly8wU0NOWVFnR3NWbjVzenVYUEFHYWEzc1lJdUpRQkhtUVV3aXRWM2tBQ3dWdjI5MkQzam9QN1FxWCtuS0VJQWVLNyttSHZxNnNOMldaaUpBQUNFRWdBMmFQRnQ0YnJkYm90OWRJdDdSQkVDY0xtK0M3TEZ2SHZxaWlOM05lN1hkKzEwSVFBbjZMdkFKbmJ1VFhHTEMzSlRqaE1BdG1tMEtUdHJRRFFhTkkzdURoVUlBRXNhemI2bmpoKy9LOERFQklETmVtMHpqMHpBWHRPejEzMmhBZ0c0USt1VjJXc0lQdlg5NzMrMm5zV08vMHBCclUraDlhcnBRZ0RPMFhxbDdkQnhjYTYvUngzdlpzYzdja1RIZTFUUVg2TVBnQWErLy8zUEhQUGwxOVI0ZWpxVHpaVEpUb2NyQ0FBNy9mdnpSOThSMC9mSW41b2p6OXpQSjZDYmRGK2lrMDNNNlhXL1g5M1hTeGNDY0pydVMyNEhxN1NDd0xzUXVOWXVJZ0NzWmRWMTRVNnhrZ0RjWjhxZDJwUW4xY2lVMTMvS2s2cEpBTmpnNmRiU2NoMGw0ZTh5Y1NrQk9KTzFCMWV6eWs0a0FHempKYUFJMjMrT0U0QmJ6VEVvTldDNGlhZS9CK2xPQW5DeU9SWWgxR1I5blVzQTJNTkx3RUFUYi8rNW1RRGNiWm9wcVFGRHpEMzlQVDgzRTREelRiTWE5N0dHcnhOK2JjTlgxaFVFZ1Awc3lBcmNCWFlUZ0FGbTJzZjVFSFNidVQvK1BEdzJJd2pBSldaYWxpOXB3QTJtbi80dlJaM3NiUVJnaklUNW1IQ085MGk0a2dubldKQUFjSUxmN2M2czZ1TitkdzN0aURsT0FLNlN0ajQxNEFxbS81dTA4NzJOQUF3ejMyVFVnSFBsVEg5UHlDZ0N3SmswNEN3NTA1K0JCT0JDTDlmcWxHTlJBNDZMbXY0dkg0d3B6N29JQWVCOEduQkUxUFJuTEFHNFZ1eWlYV2lBRFB6T3dzWHhJSEVGQVJoczRtbTRzSFFuUHV2ZEZxN0p4RVBRa3pDV0FGeHU0dFg3a2dhc2xEbjlYMG8rOTNzSXdIaHpqOExsQnN4OTdtc3NYNFM1SjZDN1A1d0FjTG5sS1pZOEJaYlBmZTdwVHdWL2ZQbjZiZlF4UlBCMzNSN20zVHN1aFJWUmdUY0E3dU5WNEkzcFR4SGVBTzVqeS9NbStUb2tuL3Q3cmtNUmY0MCtBT0s4cmUyRkVmRDJIMDAyQW93OEN2SUdjQ3RUNEwwMTMzd211Q0FocDdtZVZWQ0hOd0NHZWZrcThHaitObUQwVTV3M2dMdlovbnkyOG85L0cxMlorYzdvTEo3L1VnVGdibmFGdjdQK2J3R1Z2VDRUbk1LbFBQelZDTUFBTmtFTE52MWwwQ0lYcXVNeEQrSEpyMFlBQnJBUGVtbnJ6d1FNdVZ3dERySU9qMzFCQWpDR3JkQWF1MzgwN0tLclYrMTRldkhNRnlRQXcxZ1BLNTN5RThJN0x1YW8vOThwZWRwckVvQmh2QkZ2MHU0WFJiaDN2M2pVeS9KekFNTjgvL3VmZGtOdG9GOERvdmhGTThoMmNORkdFWURTL3YzNXc5cjRvR1lKM0tiZktYV2IrTUFub01HOEhaOWl5SlJ4WDE3eWVCZm5EWUFadkI4aWw4YkF0R0ltM2dER3MwdTZ3WTRxdU9ZSGViRHJFNEFTTEJVbTQ1RnV3YjhJQmhCS0FFcFlzeFh5dHlub3d2YS9Dd0dvUWdPWWcrbmZpQUEwb3dGVTV2bnNSUUFLc1MwaWdlZThEZ0dveFljZyt2THhweDBCS0VjRDZNajA3MGdBdXRJQTZ2QTBOaVVBRmRrb01SOVBkVUVDVUpRUFFYVGg0MDlmQWxDWEJsQ2Y2ZCthQUxTbkFZemkyZXRPQUVwYnVYV3lEcm5meXFmTzlyOHlBYWhPQXlqSTlKK0RBRFNnQVpSaStrOURBSHJRQUlvdy9XY2lBTFBSQUs3ajZacU1BTFN4Zmt0bGxYS0Y5YytWN1g4WEF0Q0pCakNLNlQ4bEFXaEdBN2lmNlQ4ckFlaEhBN2lUNlQ4eEFXaEpBN2lINlQ4M0FlaEtBN2lhNlQ4OUFXaE1BN2lPNlo5QUFIclRBSzVnK29jUWdQWTBnSE9aL2prRVlBWWF3RmxNL3loL2ZQbjZiZlF4Y0k1Tnc5M3E1UVBQVHlCdkFQUFl0Q2E5Q3ZDZTZaOUpBS2FpQWV4ZytzZnlDV2hDV3llN0pSM0xveExPRzhDRXRxNVNyd0taVEg4RVlFNGF3RExUbjRkUFFOT3p6dm5BSThFdjNnQW01MVdBOTB4LzN2TUdFR0hIV0xmeUorTVo0RE52QUJGMnJHU3ZBak14L1huS0cwQVdneUNOTzg0Q2J3Qlp2QXBFTWYxWjVnMGcwYjZaYmpRMDRoYXpoZ0RrTWlPbTVMYXluazlBdWZhdGVWK0VLalA5MmNRYlFMcmRBOTNVS01WOVpBY0I0UEV3UGpwejc5aE5BUGkvSTk5MmpKSWgzRElPRWdEK3cweHB3VzNpRkFMQVJ3Zi9tTmQ4dVpTN3c0a0VnT2VPLzIwZnMrWkViZ2RYRUFDV21EdkR1UVZjUndCNDdaUy8rMjhNYmVLYWN3TUJZSld6ZnY3TFNIckpwZVkyQXNBR0ovNFlzUEgwZ1d2TC9RU0F6Yzc5YlJEaDA4ckZaQ0FCWUtjcmZpbFF5UHh5NlNoQ0FEamtvdDhOTitVNGM2Mm9SZ0E0d2FXL0lyVDFnSE5scUV3QU9OTU52eXk2K05SekJXaEVBRGpmemY5bXdNQ0JtSE9tVEVrQXVFcUZmenJtbElrNXpZbkFCd0xBNVNvTTBLYk1mUzRsQU54SENWWXk5N21IQURDQUVqeGw3bk16QVdBa0pYaVkrNHdqQUpRUVdBSnpuK0VFZ0hJbWpvR2hUeWtDUUdrVHhNRFFweXdCb0pNV1BURHg2VUlBNkcxNEVveDcraElBcHVXZldJRmxBZ0FRNnMvUkJ3REFHQUlBRUVvQUFFSUpBRUFvQVFBSUpRQUFvUVFBSUpRQUFJUVNBSUJRQWdBUVNnQUFRZ2tBUUNnQkFBZ2xBQUNoQkFBZ2xBQUFoQklBZ0ZBQ0FCQktBQUJDQ1FCQUtBRUFDQ1VBQUtFRUFDQ1VBQUNFRWdDQVVBSUFFRW9BQUVJSkFFQW9BUUFJSlFBQW9RUUFJSlFBQUlRU0FJQlFBZ0FRU2dBQVFna0FRQ2dCQUFnbEFBQ2hCQUFnbEFBQWhCSUFnRkFDQUJCS0FBQkNDUUJBS0FFQUNDVUFBS0VFQUNDVUFBQ0VFZ0NBVUFJQUVFb0FBRUlKQUVBb0FRQUlKUUFBb1FRQUlKUUFBSVFTQUlCUUFnQVFTZ0FBUWdrQVFDZ0JBQWdsQUFDaEJBQWdsQUFBaEJJQWdGQUNBQkJLQUFCQ0NRQkFLQUVBQ0NVQUFLRUVBQ0NVQUFDRUVnQ0FVQUlBRUVvQUFFSUpBRUFvQVFBSUpRQUFvUVFBSUpRQUFJUVNBSUJRQWdBUVNnQUFRZ2tBUUNnQkFBZ2xBQUNoQkFBZ2xBQUFoQklBZ0ZBQ0FCQktBQUJDQ1FCQUtBRUFDQ1VBQUtFRUFDQ1VBQUNFRWdDQVVBSUFFRW9BQUVJSkFFQW9BUUFJSlFBQW9RUUFJSlFBQUlUNkgzeThDUzdlcGJ0QUFBQUFBRWxGVGtTdVFtQ0MiLCAic2l6ZXMiOiAiNTEyeDUxMiIsICJ0eXBlIjogImltYWdlL3BuZyIsICJwdXJwb3NlIjogImFueSBtYXNrYWJsZSJ9XX0=">
+<link rel="apple-touch-icon" href="data:image/png;base64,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">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#0B1522;
+    --ink-2:#0F1E30;
+    --grid:#1D3350;
+    --grid-soft:#16283f;
+    --cyan:#6EE7D8;
+    --amber:#FFB454;
+    --paper:#EAF0F5;
+    --slate:#7C93AB;
+    --danger:#FF6B6B;
+    --radius:14px;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    background:
+      linear-gradient(var(--grid-soft) 1px, transparent 1px) 0 0/34px 34px,
+      linear-gradient(90deg, var(--grid-soft) 1px, transparent 1px) 0 0/34px 34px,
+      var(--ink);
+    color:var(--paper);
+    font-family:'Inter',sans-serif;
+    min-height:100dvh;
+    display:flex;
+    flex-direction:column;
+    -webkit-tap-highlight-color:transparent;
+    overflow-x:hidden;
+  }
+  header{
+    padding:22px 20px 8px;
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+  }
+  .brand{
+    font-family:'Space Grotesk',sans-serif;
+    font-weight:700;
+    font-size:20px;
+    letter-spacing:0.02em;
+  }
+  .brand span{color:var(--cyan);}
+  .tag{
+    font-family:'JetBrains Mono',monospace;
+    font-size:11px;
+    color:var(--slate);
+    letter-spacing:0.04em;
+  }
+  main{
+    flex:1;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    padding:12px 20px 28px;
+    gap:22px;
+  }
+  .mic-zone{
+    position:relative;
+    width:180px;
+    height:180px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    margin-top:8px;
+  }
+  .ring{
+    position:absolute;
+    border:1px solid var(--grid);
+    border-radius:50%;
+    inset:0;
+  }
+  .ring.r2{inset:-20px;opacity:0.6;}
+  .ring.r3{inset:-40px;opacity:0.3;}
+  .pulse{
+    position:absolute;
+    inset:0;
+    border-radius:50%;
+    border:1px solid var(--cyan);
+    opacity:0;
+  }
+  .pulse.active{animation:pulse 1.6s ease-out infinite;}
+  .pulse.p2.active{animation-delay:0.5s;}
+  @keyframes pulse{
+    0%{transform:scale(0.7);opacity:0.55;}
+    100%{transform:scale(1.9);opacity:0;}
+  }
+  #micBtn{
+    width:104px;height:104px;border-radius:50%;
+    border:1px solid var(--cyan);
+    background:radial-gradient(circle at 35% 30%, #10283a, #0B1522 70%);
+    color:var(--cyan);
+    display:flex;align-items:center;justify-content:center;
+    cursor:pointer;
+    box-shadow:0 0 0 0 rgba(110,231,216,0.0);
+    transition:box-shadow .25s ease, transform .15s ease, background .25s ease;
+    z-index:2;
+  }
+  #micBtn:active{transform:scale(0.96);}
+  #micBtn.listening{
+    background:radial-gradient(circle at 35% 30%, #17384a, #0B1522 70%);
+    box-shadow:0 0 28px 4px rgba(110,231,216,0.25);
+  }
+  #micBtn svg{width:34px;height:34px;}
+  .status{
+    font-family:'JetBrains Mono',monospace;
+    font-size:12px;
+    color:var(--slate);
+    min-height:16px;
+    letter-spacing:0.03em;
+    text-transform:uppercase;
+  }
+  .status.live{color:var(--amber);}
+
+  .card{
+    width:100%;
+    max-width:480px;
+    background:var(--ink-2);
+    border:1px solid var(--grid);
+    border-radius:var(--radius);
+    padding:18px 18px 16px;
+    position:relative;
+  }
+  .card::before,.card::after,.card .br1,.card .br2{
+    content:"";position:absolute;width:10px;height:10px;
+    border-color:var(--cyan);opacity:0.55;
+  }
+  .card::before{top:-1px;left:-1px;border-top:1px solid;border-left:1px solid;}
+  .card::after{bottom:-1px;right:-1px;border-bottom:1px solid;border-right:1px solid;}
+  .transcript-label{
+    font-family:'JetBrains Mono',monospace;
+    font-size:10.5px;
+    color:var(--cyan);
+    letter-spacing:0.12em;
+    text-transform:uppercase;
+    margin-bottom:8px;
+    display:block;
+  }
+  #transcript{
+    min-height:64px;
+    font-size:16px;
+    line-height:1.5;
+    color:var(--paper);
+    outline:none;
+    word-wrap:break-word;
+  }
+  #transcript:empty::before{
+    content:"Tap the mic and speak your idea…";
+    color:var(--slate);
+  }
+  .actions{
+    display:flex;
+    gap:10px;
+    margin-top:16px;
+  }
+  .actions button{
+    flex:1;
+    padding:13px 10px;
+    border-radius:10px;
+    border:1px solid var(--grid);
+    background:transparent;
+    color:var(--paper);
+    font-family:'Inter',sans-serif;
+    font-weight:600;
+    font-size:13.5px;
+    cursor:pointer;
+    transition:border-color .2s, background .2s;
+  }
+  .actions button:disabled{opacity:0.35;cursor:not-allowed;}
+  .actions button.save{border-color:var(--cyan);color:var(--cyan);}
+  .actions button.save:not(:disabled):active{background:rgba(110,231,216,0.1);}
+  .actions button.preview{border-color:var(--amber);color:var(--amber);}
+  .actions button.preview:not(:disabled):active{background:rgba(255,180,84,0.1);}
+
+  .section-title{
+    width:100%;max-width:480px;
+    font-family:'JetBrains Mono',monospace;
+    font-size:10.5px;
+    color:var(--slate);
+    letter-spacing:0.12em;
+    text-transform:uppercase;
+    margin:6px 0 -4px;
+  }
+  #notes{
+    width:100%;max-width:480px;
+    display:flex;flex-direction:column;gap:10px;
+  }
+  .note{
+    background:var(--ink-2);
+    border:1px solid var(--grid);
+    border-left:3px solid var(--cyan);
+    border-radius:10px;
+    padding:12px 14px;
+    font-size:14px;
+    line-height:1.45;
+  }
+  .note .meta{
+    font-family:'JetBrains Mono',monospace;
+    font-size:10px;
+    color:var(--slate);
+    margin-top:6px;
+    display:flex;justify-content:space-between;
+  }
+  .note .meta button{
+    background:none;border:none;color:var(--danger);
+    font-family:'JetBrains Mono',monospace;font-size:10px;cursor:pointer;
+  }
+  .empty{color:var(--slate);font-size:13px;text-align:center;padding:18px 0;}
+
+  /* Preview modal */
+  #previewOverlay{
+    position:fixed;inset:0;background:rgba(4,9,15,0.82);
+    display:none;align-items:flex-end;justify-content:center;
+    z-index:50;backdrop-filter:blur(2px);
+  }
+  #previewOverlay.open{display:flex;}
+  .sheet{
+    width:100%;max-width:520px;
+    background:var(--ink-2);
+    border:1px solid var(--grid);
+    border-bottom:none;
+    border-radius:20px 20px 0 0;
+    padding:20px 20px 30px;
+    max-height:82dvh;
+    overflow-y:auto;
+    animation:slideup .25s ease-out;
+  }
+  @keyframes slideup{from{transform:translateY(24px);opacity:0;}to{transform:translateY(0);opacity:1;}}
+  .sheet-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;}
+  .sheet-head h2{
+    font-family:'Space Grotesk',sans-serif;font-size:17px;margin:0;color:var(--cyan);
+  }
+  .sheet-head button{background:none;border:none;color:var(--slate);font-size:20px;cursor:pointer;}
+  .tags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px;}
+  .tags span{
+    font-family:'JetBrains Mono',monospace;font-size:10.5px;
+    border:1px solid var(--grid);color:var(--slate);
+    padding:4px 9px;border-radius:20px;
+  }
+  .mock{
+    border:1px dashed var(--grid);
+    border-radius:12px;
+    padding:16px;
+    background:
+      repeating-linear-gradient(45deg, var(--grid-soft) 0 1px, transparent 1px 10px);
+  }
+  .mock-inner{
+    background:var(--ink);
+    border:1px solid var(--grid);
+    border-radius:8px;
+    padding:14px;
+    font-family:'JetBrains Mono',monospace;
+    font-size:12px;
+    color:var(--slate);
+    line-height:1.6;
+  }
+  .mock-inner .hl{color:var(--cyan);}
+  .disclaimer{
+    font-size:11.5px;color:var(--slate);margin-top:14px;line-height:1.5;
+  }
+  .sheet .actions{margin-top:16px;}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">Blue<span>print</span></div>
+  <div style="display:flex;align-items:center;gap:10px;">
+    <button id="jarvisToggle" style="font-family:'JetBrains Mono',monospace;font-size:10.5px;letter-spacing:0.06em;background:transparent;border:1px solid var(--grid);color:var(--slate);padding:5px 10px;border-radius:20px;cursor:pointer;">JARVIS: OFF</button>
+    <div class="tag" id="syncTag">local</div>
+  </div>
+</header>
+
+<main>
+  <div class="mic-zone">
+    <div class="ring r3"></div>
+    <div class="ring r2"></div>
+    <div class="ring"></div>
+    <div class="pulse p1"></div>
+    <div class="pulse p2"></div>
+    <button id="micBtn" aria-label="Start recording">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+        <path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Z"/>
+        <path d="M19 11a7 7 0 0 1-14 0"/>
+        <path d="M12 18v3"/>
+      </svg>
+    </button>
+  </div>
+  <div class="status" id="statusText">tap to speak</div>
+
+  <div class="card">
+    <span class="transcript-label">Transcript</span>
+    <div id="transcript" contenteditable="true"></div>
+    <div class="actions">
+      <button class="save" id="saveBtn" disabled>Save note</button>
+      <button class="preview" id="previewBtn" disabled>Sketch preview</button>
+    </div>
+  </div>
+
+  <div class="section-title">Saved ideas</div>
+  <div id="notes"><div class="empty">Nothing saved yet.</div></div>
+</main>
+
+<div id="previewOverlay">
+  <div class="sheet">
+    <div class="sheet-head">
+      <h2>Rough sketch</h2>
+      <button id="closePreview">✕</button>
+    </div>
+    <div class="tags" id="previewTags"></div>
+    <div class="mock">
+      <div class="mock-inner" id="previewMock"></div>
+    </div>
+    <p class="disclaimer">This is a rough, locally-generated sketch pulled from keywords in your idea — not a real build. Use it to sanity-check the shape of the idea before you save it or take it to a full coding session.</p>
+    <div class="actions">
+      <button class="save" id="saveFromPreview">Save this note</button>
+    </div>
+  </div>
+</div>
+
+<!-- Firebase -->
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+  import {
+    getFirestore, collection, addDoc, onSnapshot,
+    query, orderBy, deleteDoc, doc, serverTimestamp
+  } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+  // ---- REPLACE WITH YOUR OWN FIREBASE CONFIG (see README.md) ----
+  const firebaseConfig = {
+    apiKey: "AIzaSyAnXv4GjW4H50M6c68C1SqIZoE7iXKjfCc",
+    authDomain: "blueprint-ideas.firebaseapp.com",
+    projectId: "blueprint-ideas",
+    storageBucket: "blueprint-ideas.firebasestorage.app",
+    messagingSenderId: "742892848925",
+    appId: "1:742892848925:web:1f765a7b147ca16849c3f4"
+  };
+
+  const syncTag = document.getElementById('syncTag');
+  let db = null, notesCol = null;
+
+  try {
+    const app = initializeApp(firebaseConfig);
+    db = getFirestore(app);
+    notesCol = collection(db, "ideas");
+    syncTag.textContent = "synced";
+    syncTag.style.color = "var(--cyan)";
+  } catch (e) {
+    console.warn("Firebase not configured yet — running local-only.", e);
+    syncTag.textContent = "local only";
+  }
+
+  const notesEl = document.getElementById('notes');
+
+  function renderNotes(items) {
+    if (!items.length) {
+      notesEl.innerHTML = '<div class="empty">Nothing saved yet.</div>';
+      return;
+    }
+    notesEl.innerHTML = items.map(n => `
+      <div class="note">
+        <div>${escapeHtml(n.text)}</div>
+        <div class="meta">
+          <span>${n.when || ''}</span>
+          <button data-id="${n.id}" class="del">delete</button>
+        </div>
+      </div>
+    `).join('');
+    notesEl.querySelectorAll('.del').forEach(b => {
+      b.addEventListener('click', () => removeNote(b.dataset.id));
+    });
+  }
+
+  function escapeHtml(s){
+    const d = document.createElement('div');
+    d.innerText = s;
+    return d.innerHTML;
+  }
+
+  // Local fallback storage
+  const LOCAL_KEY = 'blueprint_notes_local';
+  function loadLocal(){
+    try { return JSON.parse(localStorage.getItem(LOCAL_KEY) || '[]'); }
+    catch { return []; }
+  }
+  function saveLocal(items){ localStorage.setItem(LOCAL_KEY, JSON.stringify(items)); }
+
+  async function persistNote(text){
+    if (db) {
+      await addDoc(notesCol, { text, createdAt: serverTimestamp() });
+    } else {
+      const items = loadLocal();
+      items.unshift({ id: String(Date.now()), text, when: new Date().toLocaleString() });
+      saveLocal(items);
+      renderNotes(items);
+    }
+  }
+
+  async function removeNote(id){
+    if (db) {
+      await deleteDoc(doc(db, "ideas", id));
+    } else {
+      const items = loadLocal().filter(n => n.id !== id);
+      saveLocal(items);
+      renderNotes(items);
+    }
+  }
+
+  if (db) {
+    const q = query(notesCol, orderBy("createdAt", "desc"));
+    onSnapshot(q, snap => {
+      const items = snap.docs.map(d => {
+        const data = d.data();
+        const ts = data.createdAt?.toDate ? data.createdAt.toDate() : new Date();
+        return { id: d.id, text: data.text, when: ts.toLocaleString() };
+      });
+      renderNotes(items);
+    }, err => {
+      console.warn("Firestore sync error, falling back to local.", err);
+      renderNotes(loadLocal());
+    });
+  } else {
+    renderNotes(loadLocal());
+  }
+
+  window.__persistNote = persistNote;
+</script>
+
+<script>
+  // ---- Speech recognition ----
+  const micBtn = document.getElementById('micBtn');
+  const statusText = document.getElementById('statusText');
+  const transcriptEl = document.getElementById('transcript');
+  const saveBtn = document.getElementById('saveBtn');
+  const previewBtn = document.getElementById('previewBtn');
+  const pulses = document.querySelectorAll('.pulse');
+
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let recognition = null, listening = false;
+  let baseText = "";
+
+  if (SpeechRecognition) {
+    recognition = new SpeechRecognition();
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.lang = 'en-US';
+
+    recognition.onresult = (e) => {
+      let interim = "";
+      let finalChunk = "";
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const t = e.results[i][0].transcript;
+        if (e.results[i].isFinal) finalChunk += t + " ";
+        else interim += t;
+      }
+      if (finalChunk) baseText += finalChunk;
+      transcriptEl.innerText = (baseText + interim).trim();
+      toggleButtons();
+    };
+
+    recognition.onerror = (e) => {
+      statusText.textContent = 'mic error: ' + e.error;
+      statusText.classList.remove('live');
+      stopListening();
+    };
+
+    recognition.onend = () => {
+      if (listening) { try { recognition.start(); } catch(e){} }
+    };
+  } else {
+    statusText.textContent = 'speech recognition not supported in this browser';
+  }
+
+  function startListening(){
+    if (!recognition) return;
+    listening = true;
+    baseText = transcriptEl.innerText === '' ? '' : transcriptEl.innerText + ' ';
+    recognition.start();
+    micBtn.classList.add('listening');
+    pulses.forEach(p => p.classList.add('active'));
+    statusText.textContent = 'listening…';
+    statusText.classList.add('live');
+  }
+
+  function stopListening(){
+    listening = false;
+    if (recognition) { try { recognition.stop(); } catch(e){} }
+    micBtn.classList.remove('listening');
+    pulses.forEach(p => p.classList.remove('active'));
+    statusText.textContent = 'tap to speak';
+    statusText.classList.remove('live');
+  }
+
+  micBtn.addEventListener('click', () => {
+    if (listening) stopListening(); else startListening();
+  });
+
+  transcriptEl.addEventListener('input', toggleButtons);
+
+  function toggleButtons(){
+    const has = transcriptEl.innerText.trim().length > 0;
+    saveBtn.disabled = !has;
+    previewBtn.disabled = !has;
+  }
+
+  saveBtn.addEventListener('click', async () => {
+    const text = transcriptEl.innerText.trim();
+    if (!text) return;
+    saveBtn.disabled = true;
+    await window.__persistNote(text);
+    transcriptEl.innerText = '';
+    baseText = '';
+    toggleButtons();
+  });
+
+  // ---- Local "sketch preview" generator (no external AI call) ----
+  const KEYWORD_MAP = [
+    { match: /camera|webcam|video/i, tag: 'camera input' },
+    { match: /hand|gesture|finger/i, tag: 'gesture tracking' },
+    { match: /python/i, tag: 'python' },
+    { match: /javascript|js\b|web app|website/i, tag: 'javascript' },
+    { match: /voice|speech|speak|talk/i, tag: 'voice input' },
+    { match: /photo|image|picture|filter/i, tag: 'image effects' },
+    { match: /shrink|grow|resize|scale|zoom/i, tag: 'scale control' },
+    { match: /face/i, tag: 'face tracking' },
+    { match: /firebase|cloud|sync|database/i, tag: 'cloud sync' },
+    { match: /game/i, tag: 'game logic' },
+    { match: /button|click|tap/i, tag: 'ui controls' },
+  ];
+
+  function extractTags(text){
+    const found = KEYWORD_MAP.filter(k => k.match.test(text)).map(k => k.tag);
+    return found.length ? found : ['general concept'];
+  }
+
+  function buildMock(text, tags){
+    const lines = [];
+    lines.push(`// rough concept sketch`);
+    lines.push(`// generated from your description, not real code\n`);
+    lines.push(`<span class="hl">idea:</span> "${text.length > 90 ? text.slice(0,90) + '…' : text}"\n`);
+    lines.push(`<span class="hl">detected building blocks:</span>`);
+    tags.forEach(t => lines.push(`  - ${t}`));
+    lines.push('');
+    if (tags.includes('camera input') || tags.includes('gesture tracking')) {
+      lines.push(`<span class="hl">rough flow:</span>`);
+      lines.push(`  1. open camera feed`);
+      lines.push(`  2. track hand/finger position each frame`);
+      lines.push(`  3. map gesture → action (scale, filter, etc.)`);
+      lines.push(`  4. render effect over live video`);
+    } else if (tags.includes('voice input')) {
+      lines.push(`<span class="hl">rough flow:</span>`);
+      lines.push(`  1. capture mic audio`);
+      lines.push(`  2. transcribe to text`);
+      lines.push(`  3. act on the parsed idea`);
+    } else {
+      lines.push(`<span class="hl">rough flow:</span>`);
+      lines.push(`  1. set up input`);
+      lines.push(`  2. process core logic`);
+      lines.push(`  3. show result to user`);
+    }
+    return lines.join('\n');
+  }
+
+  const previewOverlay = document.getElementById('previewOverlay');
+  const previewTags = document.getElementById('previewTags');
+  const previewMock = document.getElementById('previewMock');
+  const closePreview = document.getElementById('closePreview');
+  const saveFromPreview = document.getElementById('saveFromPreview');
+
+  previewBtn.addEventListener('click', () => {
+    const text = transcriptEl.innerText.trim();
+    if (!text) return;
+    const tags = extractTags(text);
+    previewTags.innerHTML = tags.map(t => `<span>${t}</span>`).join('');
+    previewMock.innerHTML = buildMock(text, tags);
+    previewOverlay.classList.add('open');
+  });
+
+  closePreview.addEventListener('click', () => previewOverlay.classList.remove('open'));
+  previewOverlay.addEventListener('click', (e) => {
+    if (e.target === previewOverlay) previewOverlay.classList.remove('open');
+  });
+
+  saveFromPreview.addEventListener('click', async () => {
+    const text = transcriptEl.innerText.trim();
+    if (!text) return;
+    await window.__persistNote(text);
+    transcriptEl.innerText = '';
+    baseText = '';
+    toggleButtons();
+    previewOverlay.classList.remove('open');
+  });
+
+  // ==================== JARVIS MODE ====================
+  // Wake word + spoken replies + a bit of personality. All on-device —
+  // no AI call, just speech synthesis and canned lines picked at random.
+
+  const LINES = {
+    wake: ["Go ahead, I'm listening.", "I'm all ears. Literally.", "Speak now, genius.", "Ready when you are, boss.", "Hit me with it."],
+    saved: ["Filed away safely.", "Got it, tucked into the vault.", "Saved. Try not to forget you had this one.", "Locked in. Don't lose momentum now.", "Noted and stored."],
+    preview: ["Let's see what we're working with.", "Sketching this one out for you.", "Give me a second to doodle this.", "Pulling up a rough sketch."],
+    cancelled: ["Scrapped. Clean slate.", "Gone, like it never happened.", "Cleared it out."],
+    nudge: ["Still with me? Say save, preview, or cancel when you're ready.", "Take your time, I'm not going anywhere.", "Whenever you're ready — save, preview, or cancel."],
+    noSpeech: ["Didn't catch anything that time.", "Nothing came through — try again?"],
+    jarvisOn: ["Jarvis mode online. Say \"hey blueprint\" whenever you're ready.", "I'm awake and listening for my name."],
+    jarvisOff: ["Going quiet. Tap the mic if you need me."]
+  };
+  function pick(arr){ return arr[Math.floor(Math.random() * arr.length)]; }
+
+  let jarvisOn = false;
+  let jarvisState = 'idle'; // idle (waiting for wake word) | active (capturing idea)
+  let wakeRecognition = null;
+  let nudgeTimer = null;
+
+  const jarvisToggle = document.getElementById('jarvisToggle');
+  const synth = window.speechSynthesis;
+
+  function speak(text){
+    if (!synth) return;
+    synth.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.rate = 1.02;
+    u.pitch = 0.95;
+    synth.speak(u);
+  }
+
+  function resetNudgeTimer(){
+    clearTimeout(nudgeTimer);
+    if (jarvisState === 'active') {
+      nudgeTimer = setTimeout(() => {
+        speak(pick(LINES.nudge));
+        resetNudgeTimer();
+      }, 9000);
+    }
+  }
+
+  function enterActiveMode(){
+    jarvisState = 'active';
+    transcriptEl.innerText = '';
+    baseText = '';
+    toggleButtons();
+    speak(pick(LINES.wake));
+    statusText.textContent = 'listening for your idea…';
+    statusText.classList.add('live');
+    resetNudgeTimer();
+  }
+
+  async function jarvisSave(){
+    const text = transcriptEl.innerText.trim();
+    if (!text) { speak(pick(LINES.noSpeech)); return; }
+    await window.__persistNote(text);
+    speak(pick(LINES.saved));
+    transcriptEl.innerText = '';
+    baseText = '';
+    toggleButtons();
+    backToIdle();
+  }
+
+  function jarvisPreview(){
+    const text = transcriptEl.innerText.trim();
+    if (!text) { speak(pick(LINES.noSpeech)); return; }
+    speak(pick(LINES.preview));
+    const tags = extractTags(text);
+    previewTags.innerHTML = tags.map(t => `<span>${t}</span>`).join('');
+    previewMock.innerHTML = buildMock(text, tags);
+    previewOverlay.classList.add('open');
+  }
+
+  function jarvisCancel(){
+    speak(pick(LINES.cancelled));
+    transcriptEl.innerText = '';
+    baseText = '';
+    toggleButtons();
+    backToIdle();
+  }
+
+  function backToIdle(){
+    jarvisState = 'idle';
+    clearTimeout(nudgeTimer);
+    statusText.textContent = 'say "hey blueprint" to wake me';
+    statusText.classList.remove('live');
+  }
+
+  function handleJarvisTranscript(fullText){
+    const lower = fullText.toLowerCase();
+
+    if (jarvisState === 'idle') {
+      if (/\bhey blueprint\b|\bblueprint\b/.test(lower)) {
+        enterActiveMode();
+      }
+      return;
+    }
+
+    // active mode: check for voice commands at the end of speech
+    if (/\b(save (this|that|it)?|save)\s*$/.test(lower.trim())) {
+      transcriptEl.innerText = fullText.replace(/\b(save (this|that|it)?|save)\s*$/i, '').trim();
+      jarvisSave();
+      return;
+    }
+    if (/\b(preview|sketch (this|that|it)?|show me)\s*$/.test(lower.trim())) {
+      transcriptEl.innerText = fullText.replace(/\b(preview|sketch (this|that|it)?|show me)\s*$/i, '').trim();
+      jarvisPreview();
+      resetNudgeTimer();
+      return;
+    }
+    if (/\b(cancel|never mind|nevermind|stop|scrap that)\s*$/.test(lower.trim())) {
+      jarvisCancel();
+      return;
+    }
+    transcriptEl.innerText = fullText.trim();
+    toggleButtons();
+    resetNudgeTimer();
+  }
+
+  function startJarvisListening(){
+    if (!SpeechRecognition) return;
+    wakeRecognition = new SpeechRecognition();
+    wakeRecognition.continuous = true;
+    wakeRecognition.interimResults = true;
+    wakeRecognition.lang = 'en-US';
+
+    let sessionBase = '';
+
+    wakeRecognition.onresult = (e) => {
+      let interim = '', finalChunk = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const t = e.results[i][0].transcript;
+        if (e.results[i].isFinal) finalChunk += t + ' ';
+        else interim += t;
+      }
+      if (finalChunk) {
+        sessionBase += finalChunk;
+        handleJarvisTranscript(sessionBase);
+        if (jarvisState === 'idle') sessionBase = ''; // reset after wake check
+      } else if (jarvisState === 'active') {
+        handleJarvisTranscript(sessionBase + interim);
+      }
+    };
+
+    wakeRecognition.onerror = (e) => {
+      if (e.error === 'not-allowed') {
+        speak("I need microphone permission to work as Jarvis.");
+        setJarvisOn(false);
+      }
+    };
+
+    wakeRecognition.onend = () => {
+      if (jarvisOn) { try { wakeRecognition.start(); } catch(e){} }
+    };
+
+    wakeRecognition.start();
+  }
+
+  function stopJarvisListening(){
+    if (wakeRecognition) { try { wakeRecognition.stop(); } catch(e){} wakeRecognition = null; }
+    clearTimeout(nudgeTimer);
+  }
+
+  function setJarvisOn(on){
+    jarvisOn = on;
+    jarvisToggle.textContent = on ? 'JARVIS: ON' : 'JARVIS: OFF';
+    jarvisToggle.style.borderColor = on ? 'var(--cyan)' : 'var(--grid)';
+    jarvisToggle.style.color = on ? 'var(--cyan)' : 'var(--slate)';
+    if (on) {
+      if (listening) stopListening(); // don't run both recognizers at once
+      backToIdle();
+      startJarvisListening();
+      speak(pick(LINES.jarvisOn));
+    } else {
+      stopJarvisListening();
+      speak(pick(LINES.jarvisOff));
+      statusText.textContent = 'tap to speak';
+      statusText.classList.remove('live');
+    }
+  }
+
+  jarvisToggle.addEventListener('click', () => setJarvisOn(!jarvisOn));
+</script>
+
+</body>
+</html>
